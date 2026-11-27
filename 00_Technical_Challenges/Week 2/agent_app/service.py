@@ -5,6 +5,7 @@ is YOURS — and it is the real lesson of the week: an agent emits a sprawling l
 messages; an API promises one clean, validated object. You close that gap here.
 """
 
+import re
 from pathlib import Path
 
 from langchain_core.messages import HumanMessage
@@ -13,7 +14,11 @@ from langchain_core.runnables import Runnable
 from .graph import build_agent_graph
 from .index import build_retriever
 from .schemas import AskRequest, AskResponse, Source, TraceStep
-from .tools import build_web_search_tool, make_search_tool
+from .tools import WELLNESS_SEARCH_TOOL_NAME, build_web_search_tool, make_search_tool
+
+# The header line the search tool writes above each chunk: tools.SOURCE_LINE, as a regex.
+# If you change SOURCE_LINE, change this too: it is the other half of the contract.
+SOURCE_PATTERN = re.compile(r"\[source chunk_id=(\d+) score=(-?[\d.]+)\]\n")
 
 
 def build_agent(corpus_path: Path, k: int = 3) -> Runnable:
@@ -73,4 +78,43 @@ def answer_question(request: AskRequest, agent: Runnable) -> AskResponse:
     live on `getattr(msg, "tool_calls", None)`. A ToolMessage carries `.name` and `.content`.
     Keep this function pure data-shaping — no model or retriever calls happen here.
     """
-    raise NotImplementedError("Write answer_question() in agent_app/service.py")
+    result = agent.invoke({"messages": [HumanMessage(content=request.question)]})
+    messages = result["messages"]
+
+    trace = []
+    sources = []
+    used_retrieval = False
+
+    for msg in messages:
+        # The model asked for a tool: one "agent" step per call, naming the tool and its args.
+        if msg.type == "ai" and msg.tool_calls:
+            for call in msg.tool_calls:
+                trace.append(TraceStep(node="agent", detail=f"called {call['name']}({call['args']})"))
+
+        # A tool answered: one "tools" step with its result. Only the guide search has sources.
+        elif msg.type == "tool":
+            trace.append(TraceStep(node="tools", detail=msg.text))
+            if msg.name == WELLNESS_SEARCH_TOOL_NAME:
+                used_retrieval = True
+                sources.extend(parse_sources(msg.text))
+
+    # .text, not .content: content can be a list of blocks, and AskResponse.answer is a str.
+    answer = messages[-1].text
+    trace.append(TraceStep(node="agent", detail=f"answered: {answer[:160]}"))
+
+    return AskResponse(answer=answer, used_retrieval=used_retrieval, sources=sources, trace=trace)
+
+
+def parse_sources(tool_output: str) -> list[Source]:
+    """Turn the search tool's text back into Source objects.
+
+    Splitting on SOURCE_PATTERN gives:
+        [text before the first header, id, score, chunk text, id, score, chunk text, ...]
+    so every group of three after the first item is one chunk.
+    """
+    parts = SOURCE_PATTERN.split(tool_output)
+    sources = []
+    for i in range(1, len(parts), 3):
+        chunk_id, score, text = parts[i], parts[i + 1], parts[i + 2]
+        sources.append(Source(chunk_id=int(chunk_id), score=float(score), preview=text.strip()[:160]))
+    return sources
