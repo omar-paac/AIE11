@@ -73,4 +73,28 @@ def make_search_tool(retriever: BaseRetriever) -> BaseTool:
     Hint: define an inner `@tool`-decorated function and `return` it. The decorator turns a
     function into a tool; closing over `retriever` is what lets the tool reach your index.
     """
-    raise NotImplementedError("Write make_search_tool() in agent_app/tools.py")
+    @tool
+    def search_wellness_knowledge(query: str) -> str:
+        """Search the wellness knowledge base for health, fitness, nutrition, sleep, and mental-wellness info.
+
+        Use this whenever the user asks a wellness question (exercise, diet, sleep, stress, healthy habits).
+        Do NOT use it for math, the time, or general trivia.
+
+        Args:
+            query: What to look up in the wellness guide.
+        """    
+        results = retriever.invoke(query)
+        if not results:
+            return "No relevant information found in the wellness guide."
+
+        formatted_results = []
+        for doc in results:
+            chunk_id = doc.metadata["chunk_id"]
+            score = 0.0  # Placeholder score; replace with actual similarity score if available
+            formatted_results.append(
+                f"{SOURCE_LINE.format(chunk_id=chunk_id, score=score)}\n{doc.page_content}"
+            )
+
+        return "\n\n".join(formatted_results)
+
+    return search_wellness_knowledge
