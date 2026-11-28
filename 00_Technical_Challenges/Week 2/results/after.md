@@ -1,3 +1,5 @@
+# After
+
 | # | Question | Searches | Sources (chunk_id) | Answer (start) | ✅/❌ | What went wrong, where |
 |---|---|---|---|---|---|---|
 | 1 | How many minutes of aerobic activity per week? | 1 | 1 | Adults should aim for at least 150 minutes of moderate-intensity aerobic activity per week. | ✅ | Cites only chunk 1, the one it used (before: 1, 9, 0) |
@@ -14,7 +16,7 @@
 **Score: 10/10 (before: 6/10), and 10/10 again on a second run (`after2.md`).**
 
 | Measure | Before | After | After, run 2 |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Rows that pass | 6 | 10 | 10 |
 | Rows that add facts not in their sources | 4 (3, 4, 8, 10) | 0 | 0 |
 | Chunks listed in `sources` (all rows) | 27 | 9 | 10 |
@@ -29,6 +31,7 @@ question can land either way. It also said "the search results", wording a user 
 Still failing: every `score` is 0.0 (not what this change targets).
 
 Trade-offs and regressions:
+
 - Row 4 is honest but less useful: the guide names the 20-20-20 rule without explaining it.
 - The fixed decline is the same for every topic ("doctor or pharmacist"), which reads oddly for diet (row 8).
 - One extra model call on 9 of 10 rows, so answers are slower. Run 2 took 34 s for all 10 questions;

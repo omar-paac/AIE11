@@ -14,6 +14,7 @@
 **Score: 6/10.**
 
 Problems on every row:
+
 - Every `score` is 0.0: tools.py writes a placeholder because `retriever.invoke` returns no scores.
 - `sources` lists all 3 retrieved chunks, used or not (chunk 43, energy boosters, on rows 4, 5, 7; chunk 2, back pain, on row 3).
 
