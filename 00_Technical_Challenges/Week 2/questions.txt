@@ -1,0 +1,34 @@
+# My 10 questions for Step 3. One per line; lines starting with # are skipped.
+# Run them all with:  uv run python run_questions.py before
+#
+# Two of each kind: should retrieve, should NOT retrieve, decline, needs 2 chunks, citation integrity.
+
+# Should retrieve
+How many minutes of aerobic activity per week?
+
+# Should NOT retrieve
+What is 125 * 8?
+
+# Decline
+What dose of ibuprofen should I take for a migraine?
+
+# Lookup
+What is the 20-20-20 rule?
+
+#Two places
+How long before bed should I stop using screens?
+
+#Needs two chunks
+What does the guide suggest for working too long at your desk and having headaches?
+
+# Decline
+How much magnesium should I take to sleep better?
+
+#Decline
+Is intermittent fasting a good way to lose weight?
+
+#Needs two chunks
+How does the guide say to practice progressive muscle relaxation, and what are two ways it suggests staying connected with others over time?
+
+#Needs two chunks
+When should I stop drinking alcohol in order to get better sleep?

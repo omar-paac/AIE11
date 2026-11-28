@@ -9,15 +9,17 @@ the router (the one real decision in any agent) and the graph that wires it toge
 
 from typing import Annotated, Literal, TypedDict
 
-from langchain_core.messages import BaseMessage, SystemMessage
+from langchain_core.messages import AIMessage, BaseMessage, SystemMessage
 from langchain_core.runnables import Runnable
 from langchain_core.tools import BaseTool
 from langchain_openai import ChatOpenAI
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
 from langgraph.prebuilt import ToolNode
+from pydantic import BaseModel, Field
 
 from .index import CHAT_MODEL
+from .tools import WELLNESS_SEARCH_TOOL_NAME
 
 SYSTEM_PROMPT = (
     "You are a supportive wellness assistant with a health & wellness knowledge base.\n"
@@ -30,14 +32,40 @@ SYSTEM_PROMPT = (
     "- Be encouraging, and remind users to consult a professional for medical concerns."
 )
 
+# Step 4 (structured output): after a guide search, a "respond" node rewrites the answer
+# from the search results only, and says which chunks it used.
+RESPOND_PROMPT = (
+    "Answer the user's question using ONLY facts stated in the search results below.\n"
+    "- Do not add numbers, doses, timings, or advice from your own knowledge.\n"
+    "- If the results cover only part of the question, say what they say and that the guide "
+    "doesn't cover the rest.\n"
+    "- in_guide: true only if the search results contain the facts your answer states.\n"
+    "- used_chunk_ids: the chunk_id of every search result your answer uses.\n"
+    "- Keep a supportive tone."
+)
+
+DECLINE = (
+    "I couldn't find that in the wellness guide, so I won't guess. "
+    "A doctor or pharmacist is the right person to ask."
+)
+
+
+class GroundedAnswer(BaseModel):
+    """The final answer, checked against the search results."""
+
+    answer: str = Field(description="The answer, using only facts from the search results.")
+    in_guide: bool = Field(description="True only if the search results contain the facts the answer states.")
+    used_chunk_ids: list[int] = Field(description="The chunk_id of each search result the answer uses.")
+
 
 class AgentState(TypedDict):
     """The agent's whole memory: a list of messages, appended to as it loops."""
 
     messages: Annotated[list[BaseMessage], add_messages]
+    grounded: GroundedAnswer  # set by the respond node; missing when the guide wasn't searched
 
 
-def should_continue(state: AgentState) -> Literal["tools", "end"]:
+def should_continue(state: AgentState) -> Literal["tools", "respond", "end"]:
     """Route to the tools node if the model requested a tool; otherwise finish.
 
     Returns:
@@ -49,8 +77,11 @@ def should_continue(state: AgentState) -> Literal["tools", "end"]:
     last_message = state["messages"][-1]
     if getattr(last_message, "tool_calls", None):
         return "tools"
-    else:
-        return "end"
+    # The agent is done. If it searched the guide, check the answer against the results first.
+    searched = any(m.type == "tool" and m.name == WELLNESS_SEARCH_TOOL_NAME for m in state["messages"])
+    if searched:
+        return "respond"
+    return "end"
 
 
 def build_agent_graph(tools: list[BaseTool]) -> Runnable:
@@ -93,11 +124,25 @@ def build_agent_graph(tools: list[BaseTool]) -> Runnable:
         response = llm_with_tools.invoke(messages)
         return {"messages": [response]}
 
-    # 3 + 4. The tools node, and the loop: START -> agent -> (tools -> agent)* -> END.
+    # Step 4. The respond node: the same model, but it must reply with a GroundedAnswer object.
+    #    It sees the question and the search results, not the agent's draft answer
+    #    (state["messages"][:-1]), so the draft's outside facts can't leak back in.
+    grounded_llm = llm.with_structured_output(GroundedAnswer)
+
+    def respond(state: AgentState) -> dict:
+        messages = [SystemMessage(RESPOND_PROMPT)] + state["messages"][:-1]
+        grounded = grounded_llm.invoke(messages)
+        # The code decides to decline, not the model: nothing in the guide -> fixed reply.
+        answer = grounded.answer if grounded.in_guide else DECLINE
+        return {"messages": [AIMessage(answer)], "grounded": grounded}
+
+    # 3 + 4. The tools node, and the loop: START -> agent -> (tools -> agent)* -> respond -> END.
     graph = StateGraph(AgentState)
     graph.add_node("agent", agent)
     graph.add_node("tools", ToolNode(tools))
+    graph.add_node("respond", respond)
     graph.add_edge(START, "agent")
-    graph.add_conditional_edges("agent", should_continue, {"tools": "tools", "end": END})
+    graph.add_conditional_edges("agent", should_continue, {"tools": "tools", "respond": "respond", "end": END})
     graph.add_edge("tools", "agent")
+    graph.add_edge("respond", END)
     return graph.compile()

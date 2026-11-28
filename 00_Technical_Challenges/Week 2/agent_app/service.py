@@ -98,9 +98,18 @@ def answer_question(request: AskRequest, agent: Runnable) -> AskResponse:
                 used_retrieval = True
                 sources.extend(parse_sources(msg.text))
 
+    # Step 4: the respond node said which chunks the answer uses. Keep only those
+    # (none at all when it declined), so sources match the answer.
+    grounded = result.get("grounded")
+    if grounded is not None:
+        used = set(grounded.used_chunk_ids) if grounded.in_guide else set()
+        sources = [s for s in sources if s.chunk_id in used]
+        trace.append(TraceStep(node="respond", detail=f"in_guide={grounded.in_guide}, used chunks {sorted(used)}"))
+
     # .text, not .content: content can be a list of blocks, and AskResponse.answer is a str.
     answer = messages[-1].text
-    trace.append(TraceStep(node="agent", detail=f"answered: {answer[:160]}"))
+    # Name the node that wrote the final answer: respond after a guide search, else the agent.
+    trace.append(TraceStep(node="respond" if grounded else "agent", detail=f"answered: {answer[:160]}"))
 
     return AskResponse(answer=answer, used_retrieval=used_retrieval, sources=sources, trace=trace)
 
