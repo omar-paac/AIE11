@@ -3,62 +3,443 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Agentic Wellness Search — starter</title>
+  <title>Wellness Guide Search</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Instrument+Serif&family=JetBrains+Mono:wght@400;500&display=swap"
+    rel="stylesheet"
+  />
   <style>
-    :root { color-scheme: light dark; }
-    body { font-family: system-ui, sans-serif; max-width: 640px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
-    textarea { width: 100%; box-sizing: border-box; padding: .6rem; font: inherit; }
-    button { margin-top: .5rem; padding: .5rem 1rem; font: inherit; cursor: pointer; }
-    .banner { background: #fff3cd; color: #664d03; border: 1px solid #ffe69c; padding: .6rem .8rem; border-radius: 6px; font-size: .9rem; }
-    .answer { white-space: pre-wrap; margin-top: 1rem; padding: .8rem; border: 1px solid #8884; border-radius: 6px; }
-    .source { font-size: .85rem; color: #6a6a6a; border-left: 3px solid #8884; padding-left: .6rem; margin: .4rem 0; }
-    .tag { font-size: .75rem; padding: .1rem .4rem; border-radius: 4px; background: #8882; }
+    /* Brand tokens (BRAND.md). Bright fills always carry Midnight text; Cerulean and Raspberry carry white. */
+    :root {
+      color-scheme: light dark;
+      --midnight: #073B4C;
+      --green: #06D6A0;
+      --marigold: #FFC145;
+      --coral: #F78C6B;
+      --cerulean: #118AB2;
+      --raspberry: #EF476F;
+
+      --page: #F0F4F5;
+      --panel: #FFFFFF;
+      --ink: #073B4C;
+      --muted: #3F6470;
+      --soft: #E6EEF0;
+      --green-text: #037C5C; /* Sea Green darkened for small text on light backgrounds */
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --page: #04232E;
+        --panel: #000000;
+        --ink: #CDD8DB;
+        --muted: #8FA6AD;
+        --soft: #0B2A35;
+        --green-text: #4BE3BC; /* Sea Green lightened for small text on dark backgrounds */
+      }
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; }
+    body {
+      background: var(--page);
+      color: var(--ink);
+      font: 400 16px/1.55 "Instrument Sans", system-ui, sans-serif;
+    }
+    code, .mono { font-family: "JetBrains Mono", ui-monospace, monospace; }
+    :focus-visible { outline: 3px solid var(--cerulean); outline-offset: 2px; }
+
+    /* Layout: sources on the left, the conversation on the right. Main comes first in the page
+       for screen readers; the grid puts the sources panel on the left. */
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(300px, 360px) minmax(0, 1fr);
+      grid-template-areas: "sources main";
+      gap: 20px;
+      padding: 20px;
+      height: 100vh;
+    }
+    .panel { background: var(--panel); border-radius: 20px; }
+    main.panel { grid-area: main; display: flex; flex-direction: column; overflow: hidden; }
+    aside.panel { grid-area: sources; padding: 24px 20px; overflow: auto; }
+
+    header { padding: 26px 32px 6px; }
+    h1 { margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.01em; }
+    .tagline {
+      margin: 2px 0 0;
+      font: 400 20px/1.3 "Instrument Serif", Georgia, serif;
+      color: var(--muted);
+    }
+
+    #history { flex: 1; overflow: auto; padding: 12px 20px; }
+    .banner {
+      margin: 0 12px 12px;
+      padding: 12px 16px;
+      border-radius: 12px;
+      background: var(--raspberry);
+      color: #FFFFFF;
+      font-weight: 600;
+    }
+
+    /* Empty state: example questions */
+    .examples { padding: 8px 12px; }
+    .examples p { margin: 0 0 10px; color: var(--muted); }
+    .examples ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+    .example {
+      border: 0;
+      border-radius: 999px;
+      padding: 8px 14px;
+      background: var(--soft);
+      color: var(--ink);
+      font: inherit;
+      font-size: 15px;
+      text-align: left;
+      cursor: pointer;
+    }
+    .example:hover { background: color-mix(in srgb, var(--cerulean) 16%, var(--soft)); }
+
+    /* One question and its answer */
+    .turn {
+      max-width: 72ch;
+      margin: 0 0 6px;
+      padding: 16px 18px;
+      border-radius: 14px;
+      cursor: pointer;
+    }
+    .turn[aria-current="true"] { background: color-mix(in srgb, var(--cerulean) 9%, var(--panel)); }
+    .question { margin: 0 0 8px; font-weight: 600; }
+    .meta { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+    .seconds { font-size: 13px; color: var(--muted); }
+    .answer { margin: 0; white-space: pre-wrap; }
+    .pending { margin: 0; color: var(--muted); }
+
+    .tag {
+      display: inline-block;
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1.5;
+      white-space: nowrap;
+    }
+    .tag-primary { background: var(--green); color: var(--midnight); }
+    .tag-info { background: var(--cerulean); color: #FFFFFF; }
+    .tag-alert { background: var(--raspberry); color: #FFFFFF; }
+    .tag-quiet { background: var(--panel); color: var(--muted); }
+
+    /* The steps the agent took */
+    .steps { margin-top: 10px; font-size: 14px; }
+    .steps summary { cursor: pointer; color: var(--muted); width: fit-content; }
+    .steps ol { margin: 8px 0 0; padding-left: 22px; }
+    .steps li { margin: 4px 0; overflow-wrap: anywhere; }
+    .node {
+      display: inline-block;
+      min-width: 66px;
+      margin-right: 8px;
+      padding: 0 8px;
+      border-radius: 6px;
+      font-size: 12px;
+      text-align: center;
+      color: var(--midnight);
+    }
+    .node-agent { background: var(--cerulean); color: #FFFFFF; }
+    .node-tools { background: var(--marigold); }
+    .node-respond { background: var(--coral); }
+
+    /* The question box */
+    form { display: flex; gap: 12px; align-items: flex-end; padding: 14px 32px 26px; }
+    textarea {
+      flex: 1;
+      min-height: 52px;
+      max-height: 160px;
+      padding: 13px 16px;
+      border: 0;
+      border-radius: 14px;
+      background: var(--soft);
+      color: var(--ink);
+      font: inherit;
+      resize: none;
+    }
+    textarea::placeholder { color: var(--muted); }
+    .ask {
+      height: 52px;
+      padding: 0 24px;
+      border: 0;
+      border-radius: 14px;
+      background: var(--green);
+      color: var(--midnight);
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .ask:hover { background: color-mix(in srgb, var(--green) 86%, var(--midnight)); }
+    .ask:disabled { opacity: 0.55; cursor: default; }
+
+    /* Sources panel */
+    aside h2 { margin: 0 4px 2px; font-size: 19px; font-weight: 600; }
+    .sources-for { margin: 0 4px 4px; font-size: 14px; color: var(--muted); }
+    .sources-count { margin: 0 4px 16px; font-size: 14px; color: var(--muted); }
+    .sources-empty { margin: 8px 4px; color: var(--muted); }
+    .chunk { margin: 0 0 8px; border-radius: 12px; background: var(--soft); }
+    .chunk.used { background: color-mix(in srgb, var(--green) 16%, var(--panel)); }
+    .chunk summary {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 4px 10px;
+      align-items: center;
+      padding: 12px 14px;
+      cursor: pointer;
+      list-style: none;
+    }
+    .chunk summary::-webkit-details-marker { display: none; }
+    .chunk-id { font-size: 13px; font-weight: 500; }
+    .chunk.used .chunk-id { color: var(--green-text); }
+    .chunk .tag { justify-self: end; }
+    .chunk-first {
+      grid-column: 1 / -1;
+      font-size: 14px;
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .chunk[open] .chunk-first { display: none; }
+    .chunk-text { margin: 0; padding: 0 14px 14px; font-size: 14px; white-space: pre-wrap; }
+
+    .visually-hidden {
+      position: absolute; width: 1px; height: 1px; overflow: hidden;
+      clip: rect(0 0 0 0); white-space: nowrap;
+    }
+
+    @media (max-width: 860px) {
+      .layout { grid-template-columns: 1fr; grid-template-areas: "main" "sources"; height: auto; padding: 16px; gap: 16px; }
+      main.panel { overflow: visible; }
+      #history { overflow: visible; padding: 8px 6px; }
+      header { padding: 22px 18px 4px; }
+      form { padding: 12px 18px 20px; }
+    }
   </style>
 </head>
 <body>
-  <h1>Agentic Wellness Search</h1>
+  <div class="layout">
+    <main class="panel">
+      <header>
+        <h1>Wellness guide search</h1>
+        <p class="tagline">Answers from the Personal Wellness Guide, with the sections behind them.</p>
+      </header>
 
-  <p class="banner">
-    ⚠️ <strong>This is a starter page — part of the challenge is to replace it.</strong>
-    It exists only to prove the backend works. Build your own UI (streaming, chat history,
-    a sources panel, your own styling) against the same <code>POST /ask</code> endpoint.
-    API docs are at <a href="/docs">/docs</a>.
-  </p>
+      <div id="history" aria-live="polite">
+        <div class="examples" id="examples">
+          <p>Try a question:</p>
+          <ul>
+            <li><button class="example" type="button">How many minutes of aerobic activity per week?</button></li>
+            <li><button class="example" type="button">What is the 20-20-20 rule?</button></li>
+            <li><button class="example" type="button">How much magnesium should I take to sleep better?</button></li>
+          </ul>
+        </div>
+      </div>
 
-  <textarea id="q" rows="3" placeholder="Ask a wellness question…">What are some tips for better sleep?</textarea>
-  <button id="go">Ask</button>
+      <form id="ask-form">
+        <label class="visually-hidden" for="question">Your question</label>
+        <textarea id="question" rows="1" placeholder="Ask a wellness question"></textarea>
+        <button class="ask" id="ask" type="submit">Ask</button>
+      </form>
+    </main>
 
-  <div id="out"></div>
+    <aside class="panel" id="sources" aria-label="Sources"></aside>
+  </div>
 
   <script>
-    const out = document.getElementById("out");
-    document.getElementById("go").addEventListener("click", async () => {
-      const question = document.getElementById("q").value.trim();
-      if (!question) return;
-      out.innerHTML = "<p>Thinking…</p>";
+    // tools.SOURCE_LINE, as a regex: the header the search tool writes above each chunk.
+    const SOURCE_RE = /\[source chunk_id=(\d+) score=(-?[\d.]+)\]\n/;
+    const $ = (id) => document.getElementById(id);
+    let selected = null;
+
+    function escapeHtml(text) {
+      const map = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+      return String(text).replace(/[&<>"']/g, (c) => map[c]);
+    }
+
+    // The model writes **bold**; show it as bold and keep everything else as plain text.
+    function formatAnswer(text) {
+      return escapeHtml(text).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+    }
+
+    // Every chunk the search returned, with its full text, read from the trace's tools steps.
+    // `sources` only carries the chunks the answer used, and only their first 160 characters.
+    function foundChunks(trace) {
+      const byId = new Map();
+      for (const step of trace) {
+        if (step.node !== "tools") continue;
+        const parts = step.detail.split(SOURCE_RE);
+        for (let i = 1; i < parts.length; i += 3) byId.set(Number(parts[i]), parts[i + 2].trim());
+      }
+      return byId;
+    }
+
+    function status(turn) {
+      if (turn.error) return { label: "Error", cls: "tag-alert" };
+      const data = turn.data;
+      if (!data.used_retrieval) return { label: "No search needed", cls: "tag-info" };
+      if (data.sources.length === 0) return { label: "Not in the guide", cls: "tag-alert" };
+      return { label: "From the guide", cls: "tag-primary" };
+    }
+
+    function stepText(step) {
+      if (step.node === "tools") {
+        const count = (step.detail.split(SOURCE_RE).length - 1) / 3;
+        return count ? `Returned ${count} sections of the guide` : escapeHtml(step.detail.slice(0, 160));
+      }
+      return escapeHtml(step.detail);
+    }
+
+    function renderTurn(turn) {
+      const el = turn.el;
+      el.setAttribute("aria-current", String(turn === selected));
+      let html = `<p class="question">${escapeHtml(turn.question)}</p>`;
+      if (turn.pending) {
+        el.innerHTML = html + `<p class="pending">Getting the answer…</p>`;
+        return;
+      }
+      const s = status(turn);
+      html += `<div class="meta"><span class="tag ${s.cls}">${s.label}</span>` +
+        `<span class="seconds mono">${turn.seconds.toFixed(1)} s</span></div>`;
+      if (turn.error) {
+        el.innerHTML = html + `<p class="answer">${escapeHtml(turn.error)}</p>`;
+        return;
+      }
+      const steps = turn.data.trace
+        .map((step) => `<li><code class="node node-${escapeHtml(step.node)}">${escapeHtml(step.node)}</code>${stepText(step)}</li>`)
+        .join("");
+      el.innerHTML = html +
+        `<p class="answer">${formatAnswer(turn.data.answer)}</p>` +
+        `<details class="steps"><summary>Steps (${turn.data.trace.length})</summary><ol>${steps}</ol></details>`;
+    }
+
+    function renderSources() {
+      const box = $("sources");
+      const head = `<h2>Sources</h2>`;
+      const turn = selected;
+      if (!turn) {
+        box.innerHTML = head + `<p class="sources-empty">Ask a question to see the guide sections behind the answer.</p>`;
+        return;
+      }
+      const forLine = `<p class="sources-for">For: ${escapeHtml(turn.question)}</p>`;
+      if (turn.pending) {
+        box.innerHTML = head + forLine + `<p class="sources-empty">Waiting for the answer.</p>`;
+        return;
+      }
+      if (turn.error) {
+        box.innerHTML = head + forLine + `<p class="sources-empty">No sources. The question didn't get an answer.</p>`;
+        return;
+      }
+      const data = turn.data;
+      if (!data.used_retrieval) {
+        box.innerHTML = head + forLine + `<p class="sources-empty">This answer didn't search the guide.</p>`;
+        return;
+      }
+      const used = new Set(data.sources.map((s) => s.chunk_id));
+      const found = foundChunks(data.trace);
+      const ids = [...found.keys()].sort((a, b) => used.has(b) - used.has(a)); // used first
+      const items = ids.map((id) => {
+        const text = found.get(id);
+        const isUsed = used.has(id);
+        return `<details class="chunk${isUsed ? " used" : ""}">` +
+          `<summary><span class="chunk-id mono">Chunk ${id}</span>` +
+          `<span class="tag ${isUsed ? "tag-primary" : "tag-quiet"}">${isUsed ? "Used" : "Not used"}</span>` +
+          `<span class="chunk-first">${escapeHtml(text.split("\n")[0])}</span></summary>` +
+          `<p class="chunk-text">${escapeHtml(text)}</p></details>`;
+      }).join("");
+      const count = `<p class="sources-count">${used.size} used in the answer, ${ids.length - used.size} found but not used.</p>`;
+      box.innerHTML = head + forLine + count + items;
+    }
+
+    function select(turn) {
+      if (turn === selected) return; // already showing; redrawing would close any open chunk
+      selected = turn;
+      document.querySelectorAll(".turn").forEach((el) => el.setAttribute("aria-current", "false"));
+      turn.el.setAttribute("aria-current", "true");
+      renderSources();
+    }
+
+    function errorMessage(status, body) {
+      const detail = Array.isArray(body.detail) ? body.detail.map((d) => d.msg).join("; ") : body.detail;
+      return `The server returned ${status}. ${detail || "It gave no details."}`;
+    }
+
+    async function ask(question) {
+      $("examples")?.remove();
+      const turn = { question, pending: true, el: document.createElement("article") };
+      turn.el.className = "turn";
+      turn.el.tabIndex = 0;
+      turn.el.addEventListener("click", () => select(turn));
+      turn.el.addEventListener("keydown", (e) => {
+        if (e.target === turn.el && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); select(turn); }
+      });
+      $("history").append(turn.el);
+      selected = turn;
+      document.querySelectorAll(".turn").forEach((el) => el.setAttribute("aria-current", "false"));
+      renderTurn(turn);
+      renderSources();
+      turn.el.scrollIntoView({ block: "end" });
+      $("ask").disabled = true;
+
+      const start = performance.now();
       try {
         const res = await fetch("/ask", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ question, k: 3 }),
+          body: JSON.stringify({ question }),
         });
-        if (!res.ok) {
-          const err = await res.json().catch(() => ({}));
-          out.innerHTML = `<p class="banner">${res.status}: ${err.detail || "request failed"}</p>`;
-          return;
-        }
-        const data = await res.json();
-        const sources = (data.sources || [])
-          .map((s) => `<div class="source">[chunk ${s.chunk_id} · ${s.score.toFixed(3)}] ${s.preview}</div>`)
-          .join("");
-        out.innerHTML =
-          `<div class="answer">${data.answer}</div>` +
-          `<p><span class="tag">retrieval: ${data.used_retrieval ? "used" : "not used"}</span></p>` +
-          sources;
-      } catch (e) {
-        out.innerHTML = `<p class="banner">Network error: ${e}</p>`;
+        const body = await res.json().catch(() => ({}));
+        if (res.ok) turn.data = body;
+        else turn.error = errorMessage(res.status, body);
+      } catch {
+        turn.error = "Can't reach the server. Check that it's running, then ask again.";
+      }
+      turn.seconds = (performance.now() - start) / 1000;
+      turn.pending = false;
+
+      renderTurn(turn);
+      if (selected === turn) renderSources();
+      turn.el.scrollIntoView({ block: "end" });
+      $("ask").disabled = false;
+    }
+
+    $("ask-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const box = $("question");
+      const question = box.value.trim();
+      if (!question || $("ask").disabled) return;
+      box.value = "";
+      ask(question);
+    });
+
+    // Enter asks; Shift+Enter adds a new line.
+    $("question").addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        $("ask-form").requestSubmit();
       }
     });
+
+    document.querySelectorAll(".example").forEach((btn) =>
+      btn.addEventListener("click", () => ask(btn.textContent))
+    );
+
+    // Say so up front if the agent didn't start, instead of failing on the first question.
+    fetch("/health")
+      .then((res) => res.json())
+      .then((health) => {
+        if (health.agent_ready) return;
+        const banner = document.createElement("p");
+        banner.className = "banner";
+        banner.textContent = "The agent isn't ready. Check the server log for the file to fix.";
+        $("history").prepend(banner);
+      })
+      .catch(() => {});
+
+    renderSources();
   </script>
 </body>
 </html>
