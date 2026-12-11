@@ -15,7 +15,7 @@ from __future__ import annotations
 from langchain_openai import ChatOpenAI, OpenAIEmbeddings
 
 COACH_MODEL = "gpt-5.6-sol"
-JUDGE_MODEL = "gpt-5-mini"
+JUDGE_MODEL = "gpt-5.4-mini"  # course pinned gpt-5-mini; OpenAI 404s it as deprecated (BUILD_LOG.md, Stub 5)
 EMBED_MODEL = "text-embedding-3-small"
 
 

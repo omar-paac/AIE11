@@ -99,4 +99,19 @@ def contextual_relevancy(retriever, cases: list[EvalCase], judge: str, k: int = 
         ``ContextualRelevancyMetric(model=judge, async_mode=False).measure(tc)``;
         average ``.score``. See Session 8 Task 5 and Session 7's metrics.
     """
-    raise NotImplementedError("evaluate.py: implement contextual_relevancy (Task 5 / S7)")
+    from deepeval.metrics import ContextualRelevancyMetric
+    from deepeval.test_case import LLMTestCase
+
+    metric = ContextualRelevancyMetric(model=judge, async_mode=False)
+    scores = []
+    for c in cases:
+        if c.red_flag:
+            continue
+        tc = LLMTestCase(
+            input=c.query,
+            actual_output="(retrieval only)",
+            retrieval_context=[hit.text for hit in retriever(c.query, k)],
+        )
+        metric.measure(tc)
+        scores.append(metric.score)
+    return sum(scores) / len(scores)

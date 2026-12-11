@@ -60,3 +60,29 @@ The `compare` table at the default k=5 will not separate the retrievers; see the
 **Finding - the eval set is saturated:** dense, BM25 and hybrid all score recall 100% at
 k = 1, 2, 3 and 5, and all three put the correct source at rank 1 for all 9 queries.
 Recall@k cannot pick a winner on this eval set. Addressed at the compare step.
+
+---
+
+## Stub 5 - `contextual_relevancy` (`coach_retrieval/evaluate.py`)
+
+Committed before Stub 4: the rerank test was blocked on the ~2.2 GB cross-encoder download.
+
+| Decision | Where | Why |
+| --- | --- | --- |
+| **Judge model changed `gpt-5-mini` -> `gpt-5.4-mini`** | `JUDGE_MODEL` in `coach_retrieval/models.py` (a GIVEN file) | The course's `gpt-5-mini` now returns `404 - model has been deprecated`. `gpt-5.4-mini` is the newest *mini* on this key (checked `models.list()`): the same role, a small cheap judge, and the model already commented in my 07/08 `.env`. Coach (`gpt-5.6-sol`) and embedder are unchanged. Note `.env.example` advertises a `JUDGE_MODEL` override, but `models.py` never reads env vars, so editing the constant was the only route. |
+| One `ContextualRelevancyMetric` reused across cases, `async_mode=False` | `contextual_relevancy` | Same as S8 Task 5. `measure()` overwrites `.score` each call, so reuse is safe; sync keeps the calls ordered and the output readable. |
+| Skip `red_flag` cases; mean over the 9 scored cases | `contextual_relevancy` | The docstring says so, and it keeps the denominator identical to `recall_at_k`. |
+| Imports inside the function | `contextual_relevancy` | DeepEval is slow to import; `compare` never needs it. |
+
+**Test (API, one run each, judge = gpt-5.4-mini):**
+
+| retriever | k=1 | k=3 | k=5 |
+| --- | --- | --- | --- |
+| dense | 0.606 | 0.413 | 0.350 |
+| bm25  | 0.615 | 0.414 | 0.272 |
+
+**Findings:**
+- The judged metric separates retrievers where recall cannot (all 100%): at k=5 dense beats BM25 0.350 vs 0.272.
+- Relevancy *falls* as k grows. With 2-3 chunks per source, k=5 must pull in chunks from other topics, and the metric is the share of retrieved statements that are relevant. So k is a precision knob, which drives the coach's `SEARCH_K` (Stub 6).
+- Single runs of an LLM judge; differences of ~0.01 (k=1, k=3) are noise, not a ranking.
+- Cost/time: ~1-2 min per (retriever, k) over 9 cases.
