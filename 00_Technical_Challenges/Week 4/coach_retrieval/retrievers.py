@@ -14,6 +14,7 @@ so the eval and the agent treat all four the same way.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import Callable
 
@@ -94,7 +95,27 @@ def build_bm25_retriever(corpus: list[Document]) -> Retriever:
         way you tokenize the query (lowercase word split is fine). ``get_scores``
         returns a score per chunk; take the top k. This is Session 8 Task 2.
     """
-    raise NotImplementedError("retrievers.py: implement build_bm25_retriever (Task 2)")
+    from rank_bm25 import BM25Okapi
+
+    index = BM25Okapi([_tokenize(d.text) for d in corpus])
+
+    def retrieve(query: str, k: int = 5) -> list[RetrievedDocument]:
+        scores = index.get_scores(_tokenize(query))
+        order = np.argsort(-scores)[:k]
+        return [
+            RetrievedDocument(corpus[i].id, corpus[i].text, float(scores[i]), corpus[i].source)
+            for i in order
+        ]
+
+    return retrieve
+
+
+_TOKEN = re.compile(r"[a-z0-9]+")
+
+
+def _tokenize(text: str) -> list[str]:
+    """Lowercase alphanumeric tokens - the same split for chunks and queries (S8 Task 2)."""
+    return _TOKEN.findall(text.lower())
 
 
 def build_hybrid_retriever(dense: Retriever, bm25: Retriever, rrf_k: int = 60) -> Retriever:
