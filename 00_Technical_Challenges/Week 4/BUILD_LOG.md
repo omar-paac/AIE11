@@ -187,3 +187,25 @@ Raw output: `results/rerank_pool_measure.txt` (`measure_rerank_pool.py`) and
 
 **Honest size of the win:** +1 on-topic chunk out of 27, and about +0.05-0.09 judged relevancy, on 9 cases.
 Directionally consistent across two independent measures, but small. The near-duplicate margin is the strongest evidence.
+
+---
+
+## Step 5 - clean-terminal run
+
+Fresh `pwsh -NoProfile` process, `PYTHONUTF8` removed, from the Week 4 folder:
+
+```
+uv run python -m coach_retrieval ask "a knee-friendly workout to start with" --retriever rerank
+```
+
+Exit code 0. The answer (3 sessions/week, 5-10 min warm-up, 20-30 min low-impact cardio,
+sit-to-stands / wall push-ups / glute bridges, no deep squats, jumping or running) matches
+`data/corpus/exercise_beginner.md` line for line. The advanced guide did not leak in, and
+Sam's knee constraint is respected. Non-ASCII output (’, –) printed fine without `PYTHONUTF8`.
+
+## Still Omar's (not done here)
+
+- Loom (<= 5 min): the `compare` table, why rerank, the before/after.
+- One real question from someone else, run through the coach, and what they said.
+- Repo link on Maven + the social post.
+- Nothing pushed. All commits are local on `main`.
