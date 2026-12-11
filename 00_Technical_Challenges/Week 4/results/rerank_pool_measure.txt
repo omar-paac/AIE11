@@ -1,0 +1,4 @@
+14 chunks, 9 scored cases, judge gpt-5.4-mini
+candidate_k=20  pool=14 chunks  latency= 27.8 s/query  recall@1=100%  recall@3=100%  relevancy@3=0.50  near-dup beginner 0.640 vs advanced 0.049
+candidate_k= 8  pool= 8 chunks  latency= 15.9 s/query  recall@1=100%  recall@3=100%  relevancy@3=0.45  near-dup beginner 0.640 vs advanced 0.049
+candidate_k= 5  pool= 5 chunks  latency=  7.2 s/query  recall@1=100%  recall@3=100%  relevancy@3=0.40  near-dup beginner 0.640 vs advanced 0.049

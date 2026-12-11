@@ -1,0 +1,38 @@
+### compare --k 1
+Loading weights:   0%|          | 0/393 [00:00<?, ?it/s]Loading weights:   1%|          | 3/393 [00:00<00:19, 19.52it/s]Loading weights:   1%|▏         | 5/393 [00:00<00:22, 17.34it/s]Loading weights:   4%|▎         | 14/393 [00:00<00:12, 30.53it/s]Loading weights:   9%|▉         | 35/393 [00:00<00:04, 78.00it/s]Loading weights:  11%|█▏        | 45/393 [00:00<00:04, 83.91it/s]Loading weights:  19%|█▉        | 76/393 [00:00<00:02, 118.20it/s]Loading weights:  23%|██▎       | 89/393 [00:01<00:03, 84.22it/s] Loading weights:  25%|██▌       | 99/393 [00:01<00:03, 83.75it/s]Loading weights:  28%|██▊       | 109/393 [00:01<00:03, 79.30it/s]Loading weights:  30%|███       | 118/393 [00:01<00:03, 75.14it/s]Loading weights:  33%|███▎      | 129/393 [00:01<00:03, 78.35it/s]Loading weights:  35%|███▌      | 138/393 [00:01<00:03, 65.81it/s]Loading weights:  37%|███▋      | 145/393 [00:02<00:05, 46.37it/s]Loading weights:  38%|███▊      | 151/393 [00:02<00:05, 46.82it/s]Loading weights:  41%|████      | 161/393 [00:02<00:04, 54.53it/s]Loading weights:  43%|████▎     | 168/393 [00:02<00:03, 57.15it/s]Loading weights:  45%|████▍     | 175/393 [00:02<00:04, 47.67it/s]Loading weights:  47%|████▋     | 183/393 [00:02<00:03, 53.08it/s]Loading weights:  51%|█████     | 201/393 [00:03<00:02, 76.17it/s]Loading weights: 100%|██████████| 393/393 [00:03<00:00, 127.68it/s]
+recall@1 on 11 reviewed cases:
+
+    dense  100%
+     bm25  100%
+   hybrid  100%
+   rerank  100%
+
+(which retriever does this corpus want? that is your Build/improve answer.)
+(took 787s)
+### compare --k 5
+Loading weights:   0%|          | 0/393 [00:00<?, ?it/s]Loading weights:   2%|▏         | 7/393 [00:00<00:08, 42.92it/s]Loading weights:   3%|▎         | 12/393 [00:00<00:09, 40.61it/s]Loading weights:   5%|▍         | 18/393 [00:00<00:08, 45.79it/s]Loading weights:   6%|▋         | 25/393 [00:00<00:06, 53.23it/s]Loading weights:   9%|▉         | 35/393 [00:00<00:05, 66.98it/s]Loading weights:  11%|█         | 42/393 [00:00<00:05, 63.46it/s]Loading weights:  12%|█▏        | 49/393 [00:00<00:06, 56.95it/s]Loading weights:  14%|█▍        | 55/393 [00:01<00:06, 50.70it/s]Loading weights:  16%|█▌        | 62/393 [00:01<00:06, 54.61it/s]Loading weights:  19%|█▉        | 74/393 [00:01<00:04, 70.16it/s]Loading weights:  21%|██        | 82/393 [00:01<00:08, 37.38it/s]Loading weights:  23%|██▎       | 89/393 [00:01<00:07, 41.85it/s]Loading weights:  24%|██▍       | 95/393 [00:02<00:07, 38.91it/s]Loading weights:  26%|██▌       | 103/393 [00:02<00:06, 45.28it/s]Loading weights:  28%|██▊       | 111/393 [00:02<00:05, 47.50it/s]Loading weights:  31%|███       | 121/393 [00:02<00:04, 57.46it/s]Loading weights:  33%|███▎      | 129/393 [00:02<00:04, 56.97it/s]Loading weights:  35%|███▍      | 136/393 [00:02<00:05, 49.45it/s]Loading weights:  36%|███▌      | 142/393 [00:02<00:04, 50.89it/s]Loading weights:  38%|███▊      | 148/393 [00:02<00:04, 49.43it/s]Loading weights:  39%|███▉      | 154/393 [00:03<00:05, 46.36it/s]Loading weights:  40%|████      | 159/393 [00:03<00:05, 46.21it/s]Loading weights:  42%|████▏     | 165/393 [00:03<00:05, 45.59it/s]Loading weights:  44%|████▍     | 174/393 [00:03<00:04, 49.56it/s]Loading weights:  46%|████▌     | 179/393 [00:03<00:04, 44.49it/s]Loading weights: 100%|██████████| 393/393 [00:03<00:00, 106.22it/s]
+recall@5 on 11 reviewed cases:
+
+    dense  100%
+     bm25  100%
+   hybrid  100%
+   rerank  100%
+
+(which retriever does this corpus want? that is your Build/improve answer.)
+(took 656s)
+### eval --retriever dense --k 3
+  dense  recall@3: 100%
+  dense  contextual relevancy: 0.41
+(took 158s)
+### eval --retriever bm25 --k 3
+   bm25  recall@3: 100%
+   bm25  contextual relevancy: 0.40
+(took 91s)
+### eval --retriever hybrid --k 3
+ hybrid  recall@3: 100%
+ hybrid  contextual relevancy: 0.41
+(took 98s)
+### eval --retriever rerank --k 3
+ rerank  recall@3: 100%
+ rerank  contextual relevancy: 0.46
+(took 854s)

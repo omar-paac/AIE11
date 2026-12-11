@@ -1,0 +1,7 @@
+source precision@3: share of the top-3 chunks from the labelled source (9 cases)
+             dense  16/27 = 59%
+              bm25  15/27 = 56%
+            hybrid  15/27 = 56%
+   rerank(pool=20)  17/27 = 63%
+    rerank(pool=8)  16/27 = 59%
+    rerank(pool=5)  14/27 = 52%

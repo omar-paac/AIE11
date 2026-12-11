@@ -138,3 +138,52 @@ Hybrid nearly ties the beginner and advanced guides (0.0325 vs 0.0317). The cros
 
 **Environment note:** Hugging Face warned that Windows symlinks need Developer Mode. The cache
 falls back to copying files. Harmless, but it uses more disk.
+
+---
+
+## Step 3 - `compare`, `eval`, and picking the winner
+
+Raw output: `results/baseline_candidate_k20.txt` (CLI runs, one after another, nothing else running).
+
+| retriever | recall@1 | recall@5 | contextual relevancy @3 (judge gpt-5.4-mini) | `eval` wall time |
+| --- | --- | --- | --- | --- |
+| dense (baseline) | 100% | 100% | 0.41 | 158 s |
+| bm25 | 100% | 100% | 0.40 | 91 s |
+| hybrid | 100% | 100% | 0.41 | 98 s |
+| **rerank** | 100% | 100% | **0.46** | **854 s** |
+
+| Decision | Where | Why |
+| --- | --- | --- |
+| Ran `compare` at k=1 as well as the default k=5 | `results/baseline_candidate_k20.txt` | k=5 over 14 chunks returns a third of the corpus, so recall is trivially 100%. k=1 is the strictest structural test. It is *still* 100% for all four, so recall cannot rank these retrievers on this eval set (comprehension Q4, live). |
+| Judged relevancy at **k=3**, not the default 5 | `eval --k 3` | k=3 is what the coach actually retrieves (`SEARCH_K`). Scoring the context the coach really sees is the honest number. |
+| **Winner: rerank** | DECISIONS.md | The only metric that separates the retrievers says so: relevancy 0.46 vs 0.41 for dense (+0.05, about +12%). It is also the only retriever that pulls the beginner/advanced near-duplicates apart (0.640 vs 0.049; hybrid 0.0325 vs 0.0317). |
+| Caveat kept on the record | DECISIONS.md | +0.05 is one run of an LLM judge on 9 cases. dense/bm25/hybrid at 0.40-0.41 are a tie. The rerank lead is the largest gap in the table but not proven beyond noise. |
+| Cost problem found | Step 4 | `eval --retriever rerank` took 854 s vs 158 s for dense. Rerank costs ~70-80 s per query on this laptop's CPU, because `candidate_k=20` exceeds the 14-chunk corpus: the reranker reads every chunk. |
+
+---
+
+## Step 4 - the measured improvement
+
+Raw output: `results/rerank_pool_measure.txt` (`measure_rerank_pool.py`) and
+`results/source_precision_at3.txt` (`source_precision.py`).
+
+| retriever | source precision@3 (deterministic) | relevancy@3 (judge, one run) | rerank latency |
+| --- | --- | --- | --- |
+| dense (baseline) | 16/27 = 59% | 0.41 | - |
+| bm25 | 15/27 = 56% | 0.40 | - |
+| hybrid | 15/27 = 56% | 0.41 | - |
+| **rerank, pool 20 (= all 14 chunks)** | **17/27 = 63%** | **0.46** (CLI) / **0.50** (measure run) | 27.8 s/query |
+| rerank, pool 8 | 16/27 = 59% | 0.45 | 15.9 s/query |
+| rerank, pool 5 | 14/27 = 52% | 0.40 | 7.2 s/query |
+
+| Decision | Where | Why |
+| --- | --- | --- |
+| Added **source precision@k** as a measurement script, not a change to `evaluate.py` | `source_precision.py` | Recall is saturated (100% everywhere) and the judge is noisy, so neither alone can defend a +0.05. Share of top-k chunks from the labelled source is free, deterministic, and measures the same thing the judge does (how much retrieved text is on topic). It agreed with the judge's ranking on every row. Kept outside the graded app so the six stubs stay as specified. |
+| Tested shrinking the rerank pool (the "tuned candidate pool" option) | `measure_rerank_pool.py` | `candidate_k=20` reads the whole corpus, against the docstring rule. Hypothesis: a pool of 5-8 keeps quality and cuts latency. **Result: rejected.** Latency fell 3.9x at pool 5, but top-3 changed on 5 of 9 queries (e.g. sleep lost `sleep#1`, DOMS lost `glossary#0`). Precision fell to 52%, below dense. Hybrid ranks same-source siblings low, and a small pool cuts them off before the reranker can lift them back. |
+| Checked the relevancy drop was not judge noise before believing it | inline top-3 id diff, this log | If top-3 had been identical across pools, the 0.50 -> 0.40 drop would have been pure judge noise. It was not identical (4/9 same), and the deterministic precision moved the same way. |
+| **Kept `candidate_k=20`** | `build_rerank_retriever` default (unchanged) | On a 14-chunk corpus the reranker *is* stage one and two; every smaller pool measured gave quality back. The cost is ~28 s per search on this laptop's CPU. |
+| **The improvement = shipping rerank over the dense baseline** | DECISIONS.md, `ask` default (`__main__.py`, already `rerank`) | Before (dense) -> after (rerank, pool 20): source precision@3 59% -> 63%, relevancy@3 0.41 -> 0.46-0.50, near-duplicate margin 1.03x (hybrid) -> 13x. The README lists "a better retriever" as a valid improvement. |
+| Did not pick the safety gate | - | Both `red_flag` cases already escalate under the given system prompt (Stub 6 test), so a gate would show 2/2 -> 2/2: no before/after to report. |
+
+**Honest size of the win:** +1 on-topic chunk out of 27, and about +0.05-0.09 judged relevancy, on 9 cases.
+Directionally consistent across two independent measures, but small. The near-duplicate margin is the strongest evidence.
