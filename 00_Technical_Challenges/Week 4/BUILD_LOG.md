@@ -112,3 +112,29 @@ after the model's tool-call message with no `ToolMessage` and no answer, so `ask
 an empty line. The `create_agent` routing (`_make_model_to_tools_edge`, langchain 1.6.0)
 looks correct and the next 9 runs were all clean. No workaround added; if it returns,
 start from there.
+
+---
+
+## Stub 4 - `build_rerank_retriever` (`coach_retrieval/retrievers.py`)
+
+| Decision | Where | Why |
+| --- | --- | --- |
+| Pool = `base(query, candidate_k)`; `reranker.predict([[query, c.text] ...])`; top k by `argsort(-scores)` | inner `retrieve` | Docstring + S8 Task 4. The cross-encoder reads query and chunk together. |
+| Returned `score` = cross-encoder score, not the base retriever's | return line | The docstring contract; it is the score the final order is based on. |
+| `candidate_k=20` default kept for now | signature | Given default. **But** with 14 chunks, `hybrid(query, 20)` pulls a 40-per-list pool, i.e. the whole corpus. So the reranker reads every chunk on every query, which the docstring says never to do. This became the Step-4 improvement (below). |
+
+**Test (API + local cross-encoder, CPU):**
+
+| query | hybrid top-3 (RRF score) | rerank top-3 (cross-encoder score) |
+| --- | --- | --- |
+| a gentle knee-friendly workout to start with | beginner#0 .0325, beginner#1 .0325, **advanced#2 .0317** | beginner#0 **.640**, beginner#1 .342, advanced#2 **.049** |
+| high-intensity interval plan for an experienced athlete | advanced#0 .0328, advanced#1 .0320, advanced#2 .0318 | advanced#0 **.915**, advanced#1 .361, advanced#2 .171 |
+
+Recall@1/2/3/5 = 100% (as for every retriever). The win is not a different top-1; it is the **margin**.
+Hybrid nearly ties the beginner and advanced guides (0.0325 vs 0.0317). The cross-encoder separates them 13x (0.640 vs 0.049).
+
+**Cost:** model download/load 363 s (first run, 2.2 GB). Recall over 4 k values (36 queries) took
+**2117 s** on CPU, about 59 s/query, partly inflated by other API tests running at the same time. Re-measured cleanly in Step 4.
+
+**Environment note:** Hugging Face warned that Windows symlinks need Developer Mode. The cache
+falls back to copying files. Harmless, but it uses more disk.

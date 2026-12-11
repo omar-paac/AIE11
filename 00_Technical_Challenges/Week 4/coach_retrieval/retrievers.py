@@ -176,4 +176,10 @@ def build_rerank_retriever(base: Retriever, reranker, candidate_k: int = 20) -> 
         per candidate; ``numpy.argsort(-scores)[:k]`` gives the winners. The
         reranker is stage two - never run it over the whole corpus. This is Task 4.
     """
-    raise NotImplementedError("retrievers.py: implement build_rerank_retriever (Task 4)")
+    def retrieve(query: str, k: int = 5) -> list[RetrievedDocument]:
+        pool = base(query, candidate_k)
+        scores = np.asarray(reranker.predict([[query, c.text] for c in pool]))
+        order = np.argsort(-scores)[:k]
+        return [RetrievedDocument(pool[i].id, pool[i].text, float(scores[i]), pool[i].source) for i in order]
+
+    return retrieve
