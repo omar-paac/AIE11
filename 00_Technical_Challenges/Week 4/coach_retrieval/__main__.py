@@ -58,7 +58,7 @@ def cmd_ask(args) -> None:
     retriever = _build_retrievers([args.retriever])[args.retriever]
     coach = build_coach(retriever)
     result = coach.invoke({"messages": [{"role": "user", "content": args.message}]})
-    print(result["messages"][-1].content)
+    print(result["messages"][-1].text)  # .content is a block list under the Responses API (BUILD_LOG.md, Stub 6)
 
 
 def cmd_eval(args) -> None:

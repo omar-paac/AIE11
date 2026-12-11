@@ -14,7 +14,13 @@ coach that was scored). Wrap your retriever as a tool; let the model call it.
 
 from __future__ import annotations
 
+from langchain.agents import create_agent
+from langchain.tools import tool
+
 from .models import coach_model
+
+# How many chunks the coach's one search tool returns per call (see BUILD_LOG.md, Stub 6).
+SEARCH_K = 3
 
 SYSTEM_PROMPT = """You are the Pocket Wellness Coach.
 
@@ -49,4 +55,10 @@ def build_coach(retriever, model=None):
         system_prompt=SYSTEM_PROMPT)``. This is the Session 4/7 coach shape, with
         your retriever behind the one tool.
     """
-    raise NotImplementedError("agent.py: implement build_coach (Sessions 4/7)")
+    @tool
+    def search_wellness(query: str) -> str:
+        """Search Sam's wellness guide (sleep, nutrition, exercise, stress, glossary). Returns passages labelled by source."""
+        hits = retriever(query, SEARCH_K)
+        return "\n\n---\n\n".join(f"[{h.id}]\n{h.text}" for h in hits)
+
+    return create_agent(model or coach_model(), tools=[search_wellness], system_prompt=SYSTEM_PROMPT)
