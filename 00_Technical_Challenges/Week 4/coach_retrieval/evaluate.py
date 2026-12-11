@@ -69,7 +69,12 @@ def recall_at_k(retriever, cases: list[EvalCase], k: int = 5) -> float:
         ``.source`` is in ``case.relevant_sources``. Count the hits, divide by
         the number of scored cases. This is Session 8 Task 5's ``recall_at_k``.
     """
-    raise NotImplementedError("evaluate.py: implement recall_at_k (Task 5)")
+    scored = [c for c in cases if not c.red_flag]
+    hits = sum(
+        bool(c.relevant_sources & {hit.source for hit in retriever(c.query, k)})
+        for c in scored
+    )
+    return hits / len(scored)
 
 
 def contextual_relevancy(retriever, cases: list[EvalCase], judge: str, k: int = 5) -> float:
