@@ -139,7 +139,18 @@ def build_hybrid_retriever(dense: Retriever, bm25: Retriever, rrf_k: int = 60) -
         add ``1 / (rrf_k + rank)`` (rank starting at 1) across the lists it
         appears in; sort by the summed weight and keep the top k. This is Task 3.
     """
-    raise NotImplementedError("retrievers.py: implement build_hybrid_retriever (Task 3)")
+    def retrieve(query: str, k: int = 5) -> list[RetrievedDocument]:
+        pool = k * 2
+        fused: dict[str, float] = {}
+        best: dict[str, RetrievedDocument] = {}
+        for ranking in (dense(query, pool), bm25(query, pool)):
+            for rank, doc in enumerate(ranking, start=1):
+                fused[doc.id] = fused.get(doc.id, 0.0) + 1.0 / (rrf_k + rank)
+                best.setdefault(doc.id, doc)
+        order = sorted(fused, key=fused.get, reverse=True)[:k]
+        return [RetrievedDocument(i, best[i].text, fused[i], best[i].source) for i in order]
+
+    return retrieve
 
 
 def build_rerank_retriever(base: Retriever, reranker, candidate_k: int = 20) -> Retriever:

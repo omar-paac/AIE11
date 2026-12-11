@@ -41,3 +41,22 @@ The `compare` table at the default k=5 will not separate the retrievers; see the
 
 **Known quirk in given code (not changed):** `cmd_compare` in `__main__.py` prints
 "on 11 reviewed cases", but recall is computed over the 9 non-red-flag cases.
+
+---
+
+## Stub 3 - `build_hybrid_retriever` (`coach_retrieval/retrievers.py`)
+
+| Decision | Where | Why |
+| --- | --- | --- |
+| Candidate pool per list = `k * 2` | inner `retrieve`, `pool = k * 2` | The docstring hint. Keeps the given signature (no extra arg). It is also the obvious Step-4 tuning knob if the pool turns out too small at k=1 (pool of 2). |
+| RRF weight `1 / (rrf_k + rank)`, rank from 1, summed across lists; `rrf_k=60` default kept | inner `retrieve` | Cormack et al. / S8 Task 3. Uses rank only, so dense cosine (~0-1) and BM25 (0-6+) never need reconciling. |
+| Key fusion by chunk `id`, keep the first-seen `RetrievedDocument` for text/source | `fused` / `best` dicts | Same doc can appear in both lists; it must accumulate, not duplicate. Same as the notebook's `reciprocal_rank_fusion`. |
+| Returned `score` = the fused RRF weight, not either raw score | return line | The docstring contract. |
+| Fusion inlined, no separate `reciprocal_rank_fusion` helper | `build_hybrid_retriever` | Used in one place only; a helper adds nothing yet. |
+
+**Test (API):** `what does DOMS mean?` -> glossary#1 with score 0.03279 = 2/61, the maximum
+(rank 1 in both lists), so the fusion math is right.
+
+**Finding - the eval set is saturated:** dense, BM25 and hybrid all score recall 100% at
+k = 1, 2, 3 and 5, and all three put the correct source at rank 1 for all 9 queries.
+Recall@k cannot pick a winner on this eval set. Addressed at the compare step.
